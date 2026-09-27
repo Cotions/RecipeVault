@@ -1,0 +1,41 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`prompt stress outputs: haiku > codes per file 1`] = `
+{
+  "01-tarte-aux-pommes-pate-brisee.md": "E204 E201 E111 W605 W605 W601 W604 | W604 W602",
+  "02-tourtiere-tante-gisele.md": "E204 E206 E201 E204 E206 E201 E111 W605 W601 W605 W605 I701 I701 I701 I701 I701",
+  "03-boulettes-sauce-brune.md": "E204 E201 E204 E201 E111 W605 W601 W604 W605 I701 I701 I701 I701",
+  "04-livre-soupe-aux-pois.md": "E216 E204 E206 E201 E204 E206 E201 E109 E109 I701 I701 I701 I701",
+  "05-web-pulled-pork.md": "-",
+  "06-card-two-recipes-english.md": "W605 | E204 E201 W605 W604 I701 I701",
+  "07-magazine-beef-casserole-english.md": "E216 W605",
+  "08-poulet-a-la-king-mixte.md": "E204 E206 E201 E204 E206 E201 E204 E201 E109 I701 I701 I701 I701 I701 I701 I701",
+  "09-carte-sans-titre-macaroni.md": "W605 W601 W604 W605 I701",
+  "10-pouding-chomeur-sirop.md": "E216 E204 E109 W604 W605 W605",
+  "11-feves-au-lard.md": "E109 W601 W605 W605",
+  "12-roti-de-palette-oignon.md": "E204 E211 E217 E217 E204 E108 E109 W605 W604",
+  "13-sucre-a-la-creme.md": "E204 E109 W605 W601 W605 W605 I701",
+  "14-web-ketchup-aux-fruits.md": "W605 I701",
+  "15-pate-au-saumon-sauce-aux-oeufs.md": "E109 W605 W601 W604",
+}
+`;
+
+exports[`prompt stress outputs: sonnet > codes per file 1`] = `
+{
+  "01-tarte-aux-pommes-pate-brisee.md": "W601 W604",
+  "02-tourtiere-tante-gisele.md": "W605 W306 W601 W605",
+  "03-boulettes-sauce-brune.md": "E111 W306 W605 W601 W604 W605",
+  "04-livre-soupe-aux-pois.md": "E216",
+  "05-web-pulled-pork.md": "-",
+  "06-card-two-recipes-english.md": "W605 | W605 W604",
+  "07-magazine-beef-casserole-english.md": "E216 W605",
+  "08-poulet-a-la-king-mixte.md": "W602",
+  "09-carte-sans-titre-macaroni.md": "W605 W601 W605 I701",
+  "10-pouding-chomeur-sirop.md": "W601 W605",
+  "11-feves-au-lard.md": "W601 W605 W605",
+  "12-roti-de-palette-oignon.md": "E108 E109 W605",
+  "13-sucre-a-la-creme.md": "W605 W605 W605",
+  "14-web-ketchup-aux-fruits.md": "E109",
+  "15-pate-au-saumon-sauce-aux-oeufs.md": "W605 W610 W601",
+}
+`;

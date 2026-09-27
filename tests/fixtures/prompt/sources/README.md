@@ -6,6 +6,11 @@ rendering of what a photo would show; `{…}` are stage directions for visual fe
 from the private vault: people, book and magazine titles, site names and user names are
 made up, and URLs use `example.com`.
 
+`../outputs/haiku/` and `../outputs/sonnet/` hold what a weak and a strong model
+returned for each source with the prompt of draft 3.1 (round 3 in
+`docs/AI-TEMPLATE.md`); `tests/unit/prompt-outputs.test.ts` snapshots the codes the
+checker gives them.
+
 One line per file: the hard cases a transcription should be checked against.
 
 - `01-tarte-aux-pommes-pate-brisee.txt` — pâte brisée sub-recipe on the back of the same card (two fences + `recipe:`), "ou acheter une croûte du commerce" (`buy_instead`), graisse Crisco (brand vs name), range "6 à 8 pommes", "une pincée", "un bon morceau de beurre" (no qty, not `to_taste`), two oven temps 425 then 350, time range 35–45 min, overwritten digit 30/20, yield not servings.
