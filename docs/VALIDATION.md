@@ -107,7 +107,7 @@ same: wrap the value in double quotes (`name: "[illisible]"`).
 | E106 | ai | `source.type` not in the allowed list |
 | E107 | ai | `difficulty` or `rating` outside 1–5 |
 | E108 | ai | `servings` not a positive integer, or `servings_max` ≤ `servings` |
-| E109 | ai | `times.*` not in the duration format: `30m`, `1h`, `1h15m`, range `45m-50m` |
+| E109 | ai | `times.*` not in the duration format: `30m`, `1h`, `1h15m`, range `45m-50m`. Also accepted, as unambiguous: `1h30` (= `1h30m`) and a range with the unit on the last side only — `30-40m`, `6-8h`, `3-3h30`, `1h-1h30`, `2h30-3h`; the canonical form is the one to write. |
 | E111 | ai | `oven.unit` not `F` or `C`, or `oven.temp` not a number |
 | E112 | app | `status` or `added` written in a pasted file — the app sets these (auto-fixed on the paste path: stripped with a note, not rejected) |
 | E110 | ai | `schema` missing, or a version this app does not know |
@@ -126,7 +126,7 @@ same: wrap the value in double quotes (`name: "[illisible]"`).
 | E212 | ai | `buy_instead` present without `recipe` |
 | E214 | ai | `alt` present without both `qty` and `unit` inside it, or with a key other than `qty`, `qty_max`, `unit` |
 | E215 | ai | `or` not a list, or an entry that is neither a string nor a valid ingredient object (same rules as any ingredient entry, `name` required) |
-| E216 | ai | a quantity and unit found inside `note` (`note: 2 lbs`) — should be `qty`/`unit`. Not fired when `unit` is a count or container unit (`piece`, `clove`, `leaf`, `sprig`, `stalk`, `bunch`, `slice`, `can`, `packet`, `bottle`, `jar`, `bag`) and the note holds a single size (`796 ml`, `environ 450 g`). Always fired when `unit` is absent or a measure, when the note holds more than one amount, or when it gives an alternative (`ou`/`or` + a quantity — that belongs in `or`) |
+| E216 | ai | a quantity and unit found inside `note` (`note: 2 lbs`) — should be `qty`/`unit`. Not fired when `unit` is a count or container unit (`piece`, `clove`, `leaf`, `sprig`, `stalk`, `bunch`, `slice`, `can`, `packet`, `bottle`, `jar`, `bag`) and the note holds a single size (`796 ml`, `environ 450 g`) — also when that one size is written in two unit systems, `lb`/`oz` and metric, joined by `/` or in parentheses (`10 oz / 284 ml`, `environ 1 lb (450 g)`). Always fired when `unit` is absent or a measure, when the note holds more than one amount, or when it gives an alternative (`ou`/`or` + a quantity — that belongs in `or`) |
 | E217 | ai | an unknown bracket marker — only `[?]`, `[?: …]`, `[illisible]`, `[+]` are allowed. Also catches prose uncertainty (`lecture incertaine`, `incertain`) and asks for `[?]` |
 | E218 | ai | a text field (`note`, `prep`, `brand`, `recipe`, `group`, `source.author`, a tag, …) holds a list, a mapping or `true`/`false` — usually a value starting with an unquoted marker (`note: [illisible]`); fixed by quoting it. Fields with their own code (`title` E101, `name` E207, `qty` E204) keep it |
 | E213 | ai | sub-recipe cycle — `A` uses `B` uses `A` |
@@ -154,7 +154,7 @@ Warnings. Save, mark `needs-review`.
 | W606 | ai | `to_taste: true` on something the registry does not class as seasoning or fat — probably should be a plain name without amount |
 | W607 | ai | `name` contains a word from the known-brands list — suggest `brand:` |
 | W608 | app | same title as an existing recipe — offer to make both members of a family |
-| W609 | ai | step text mentions an oven temperature but `oven` is absent |
+| W609 | ai | step text mentions an oven temperature but `oven` is absent: a 3-digit number with `°`, `F`/`C` or `degrés` (`350 °F`, `à 350 °`, `350 F`), or right after the oven (`Four à 425`, `au four 350`, `four chaud (400)`, `bake at 350`). Not fired for sugar work (`thermomètre`, `boule molle`, `soft ball`) unless the oven is named |
 | W610 | ai | unknown frontmatter key (`serving:`, `temps:`), in the frontmatter or inside `source`, `times`, `oven`, `yield`, `media`, a group or an ingredient entry — its value is ignored; the closest allowed key is suggested |
 
 `E210` and `E211` are heuristics, deliberately hard errors rather than warnings.

@@ -1,15 +1,30 @@
-// Durations: 30m, 1h, 1h15m; ranges 45m-50m. Nothing else.
+// Durations: 30m, 1h, 1h15m; ranges 45m-50m — the canonical form. Also read,
+// because they are unambiguous: 1h30 (= 1h30m), and a range with the unit on
+// the last side only: 30-40m, 6-8h, 1h-1h30, 2h30-3h, 3-3h30. Nothing else.
 
 import { stripMarkers } from './markers';
 import { stripAccents } from './normalize';
 import type { Duration } from './types';
 
-const ONE = /^(?:(\d+)h)?(?:(\d+)m)?$/;
+// 1h, 30m, 1h15m, or 1h30 with the minutes' `m` left off.
+const ONE = /^(?:(\d+)h)?(?:(\d+)m)?$|^(\d+)h(\d+)$/;
 
 function one(s: string): number | undefined {
 	const m = s.match(ONE);
-	if (!m || (m[1] === undefined && m[2] === undefined)) return undefined;
+	if (!m) return undefined;
+	if (m[3] !== undefined) return (Number(m[3]) * 60 + Number(m[4])) * 60;
+	if (m[1] === undefined && m[2] === undefined) return undefined;
 	return (Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60;
+}
+
+/**
+ * The low side of a range. A bare number takes the first unit of the high
+ * side: `6-8h` is 6h-8h, `30-40m` is 30m-40m, `3-3h30` is 3h-3h30.
+ */
+function low(s: string, high: string): number | undefined {
+	if (!/^\d+$/.test(s)) return one(s);
+	const unit = high.match(/^\d+([hm])/)?.[1];
+	return unit ? one(s + unit) : undefined;
 }
 
 /** Parse a duration value; undefined when it is not in the format. Markers are ignored. */
@@ -18,11 +33,13 @@ export function parseDuration(v: unknown): Duration | undefined {
 	const s = stripMarkers(v.normalize('NFC'));
 	const parts = s.split('-');
 	if (parts.length > 2) return undefined;
-	const seconds = one(parts[0]);
-	if (seconds === undefined) return undefined;
-	if (parts.length === 1) return { raw: v, seconds };
+	if (parts.length === 1) {
+		const seconds = one(parts[0]);
+		return seconds === undefined ? undefined : { raw: v, seconds };
+	}
+	const seconds = low(parts[0], parts[1]);
 	const maxSeconds = one(parts[1]);
-	if (maxSeconds === undefined || maxSeconds <= seconds) return undefined;
+	if (seconds === undefined || maxSeconds === undefined || maxSeconds <= seconds) return undefined;
 	return { raw: v, seconds, maxSeconds };
 }
 
@@ -70,7 +87,8 @@ export function suggestDuration(v: unknown): string | undefined {
 	s = s.replace(/\s+(?:de|d'|of|pour|for|au|dans|in)\b.*$/, '').trim();
 	const range = s.split(/\s*(?:-|–|\ba\b|\bto\b|\bou\b)\s*/);
 	if (range.length === 2) {
-		const unit = new RegExp(`${HOURS}$`).test(range[1]) ? 'h' : 'm';
+		// A bare low side takes the high side's first unit: '3 à 3 h 30' → 3h-3h30m.
+		const unit = /^[\d\s.,/]*h/.test(range[1]) ? 'h' : 'm';
 		const a = freeMinutes(range[0], unit);
 		const b = freeMinutes(range[1]);
 		if (a !== undefined && b !== undefined && b > a)

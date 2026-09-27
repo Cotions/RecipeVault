@@ -5,6 +5,22 @@ import { isBlank, type RuleContext } from './context';
 const LONG_STEP = 400;
 // A 3-digit temperature: '350 °F', '180°C', '350F', '375°', '350 degrés'.
 const TEMP_RE = /(?<!\d)(\d{3})\s*(?:°\s*([FC])?|degr[ée]s?\s*([FC])?|([FC]))(?!\p{L})/iu;
+// The oven named just before a bare 3-digit number: 'Four à 425', 'au four 350',
+// 'four chaud (400)', 'bake at 350', 'oven 375'.
+const OVEN_WORD_RE =
+	/(?<!\p{L})(?:four|oven|bake[ds]?|baking)(?!\p{L})[^\d.;]{0,20}?(?<!\d)(\d{3})(?!\d)(?:\s*°?\s*([FC])(?!\p{L}))?(?!\s*(?:ml|g|mm|cm|min)\b)/iu;
+// Sugar work measured with a thermometer, not the oven: 'jusqu'à 234° (boule molle)'.
+const CANDY_RE = /thermom[eè]tre|thermometer|boule\s+(?:molle|dure)|(?:soft|hard)[\s-]ball|candy/iu;
+
+/** An oven temperature mentioned in a step, as [temperature, unit, text found]. */
+function ovenTemperature(step: string): [string, string, string] | undefined {
+	let m = step.match(OVEN_WORD_RE);
+	if (m) return [m[1], (m[2] ?? 'F').toUpperCase(), m[0].trim()];
+	if (CANDY_RE.test(step)) return undefined;
+	m = step.match(TEMP_RE);
+	if (m) return [m[1], (m[2] ?? m[3] ?? m[4] ?? 'F').toUpperCase(), m[0].trim()];
+	return undefined;
+}
 
 export function checkBody(ctx: RuleContext): void {
 	const { body } = ctx;
@@ -32,14 +48,13 @@ export function checkBody(ctx: RuleContext): void {
 
 	if (isBlank(ctx.fm.oven)) {
 		for (let i = 0; i < body.steps.length; i++) {
-			const m = body.steps[i].text.match(TEMP_RE);
-			if (!m) continue;
-			const unit = (m[2] ?? m[3] ?? m[4] ?? 'F').toUpperCase();
+			const t = ovenTemperature(body.steps[i].text);
+			if (!t) continue;
 			ctx.report(
 				'W609',
 				`body.steps[${i}]`,
-				`the step mentions an oven temperature (\`${m[0].trim()}\`) but \`oven\` is absent.`,
-				`Add \`oven: { temp: ${m[1]}, unit: ${unit} }\`.`
+				`the step mentions an oven temperature (\`${t[2]}\`) but \`oven\` is absent.`,
+				`Add \`oven: { temp: ${t[0]}, unit: ${t[1]} }\`.`
 			);
 			break;
 		}

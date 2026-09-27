@@ -115,6 +115,24 @@ describe('E210 / E216 fixes', () => {
 		expect(codes(item(entry))).toEqual(['E216']);
 	});
 
+	it.each([
+		'{ qty: 1, unit: can, name: soupe aux tomates, note: "10 oz / 284 ml" }',
+		'{ qty: 1, unit: can, name: soupe aux tomates, note: "10 oz (284 ml)" }',
+		'{ qty: 1, unit: piece, name: jarret de porc, note: "environ 1 lb / 450 g" }',
+		'{ qty: 1, unit: packet, name: fromage, note: "env. 225 g (1/2 lb)" }',
+		'{ qty: 1, unit: bag, name: nouilles, note: "about 12 oz / 340 g" }'
+	])('allows one size written in two unit systems: %s', (entry) => {
+		expect(codes(item(entry))).toEqual([]);
+	});
+
+	it.each([
+		['same system twice', '{ qty: 1, unit: can, name: tomates, note: "796 ml / 28 oz / 1 l" }'],
+		['a spoon measure is an amount', '{ qty: 1, unit: can, name: épices, note: "4 ml / 3/4 c. à thé" }'],
+		['a replacement', '{ qty: 1, unit: can, name: tomates, note: "10 oz ou 284 ml" }']
+	])('two-system size still fires E216: %s', (_, entry) => {
+		expect(codes(item(entry))).toEqual(['E216']);
+	});
+
 	it('allows a can size in note', () => {
 		expect(codes(edit('{ qty: 2, unit: tbsp, name: beurre }', '{ qty: 1, unit: can, name: lait évaporé, note: "385 ml" }'))).toEqual([]);
 	});
@@ -190,6 +208,22 @@ describe('E218 text fields', () => {
 	});
 });
 
+describe('lenient durations', () => {
+	it.each([
+		['1h30', '1h30m'],
+		['30-40m', '30m-40m'],
+		['6-8h', '6h-8h'],
+		['1h-1h30', '1h-1h30m'],
+		['2h30-3h', '2h30m-3h'],
+		['3h-3h30', '3h-3h30m']
+	])('%s reads like %s', (lenient, canonical) => {
+		const a = checkRecipe(edit('  cook: 40m\n', `  cook: ${lenient}\n`));
+		const b = checkRecipe(edit('  cook: 40m\n', `  cook: ${canonical}\n`));
+		expect(a.diagnostics).toEqual([]);
+		expect({ ...a.recipe?.times?.cook, raw: '' }).toEqual({ ...b.recipe?.times?.cook, raw: '' });
+	});
+});
+
 describe('body rules', () => {
 	it('W401 when there is no method and no other heading', () => {
 		expect(codes(BASE.slice(0, BASE.indexOf('## Préparation')))).toEqual(['W401']);
@@ -202,6 +236,32 @@ describe('body rules', () => {
 	it('W609 on a temperature in a step without oven', () => {
 		const [d] = find(edit('oven: { temp: 350, unit: F }\n', '').replace('4. Cuire 40 min.', '4. Cuire à 375°F, 40 min.'), 'W609');
 		expect(d.fix).toBe('Add `oven: { temp: 375, unit: F }`.');
+	});
+
+	const step = (text: string) => edit('oven: { temp: 350, unit: F }\n', '').replace('4. Cuire 40 min.', `4. ${text}`);
+
+	it.each([
+		['Four à 425, 15 min.', 425, 'F'],
+		['Cuire au four à 350 pendant 40 min.', 350, 'F'],
+		['Cuire à 350 °, 40 min.', 350, 'F'],
+		['Cuire à 350 F, 40 min.', 350, 'F'],
+		['Mettre au four 375.', 375, 'F'],
+		['Four chaud (400), 40 min.', 400, 'F'],
+		['Bake at 350 about 40 min.', 350, 'F'],
+		['Cuire 40 min à 180 °C.', 180, 'C']
+	])('W609 on %j', (text, temp, unit) => {
+		const [d] = find(step(text), 'W609');
+		expect(d.fix).toBe(`Add \`oven: { temp: ${temp}, unit: ${unit} }\`.`);
+	});
+
+	it.each([
+		"Cuire jusqu'à 234° (boule molle).",
+		'Cuire au thermomètre à bonbons jusqu’à 238 °F.',
+		'Mettre dans un plat allant au four, couvrir de sauce.',
+		'Mettre au four 40 min.',
+		'Ajouter 250 ml de lait, mettre au four.'
+	])('no W609 on %j', (text) => {
+		expect(find(step(text), 'W609')).toEqual([]);
 	});
 });
 

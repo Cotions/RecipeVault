@@ -24,6 +24,10 @@ describe('valid fixtures', () => {
 		expect(r.recipe).toBeDefined();
 	});
 
+	it.each(md(`${DIR}/valid`))('%s has no W609 (an oven temperature missing from `oven`)', (f) => {
+		expect(checkRecipe(read(`${DIR}/valid`, f).text).diagnostics.map((d) => d.code)).not.toContain('W609');
+	});
+
 	it('have no errors checked together', () => {
 		const r = checkBatch(files);
 		expect(r.files.flatMap((f) => errorCodes(f.diagnostics))).toEqual([]);
@@ -49,6 +53,15 @@ describe('invalid fixtures', () => {
 	it.each(md(`${DIR}/invalid`).map((f) => [f]))('%s: every error states a fix', (f) => {
 		const { diagnostics } = checkRecipe(read(`${DIR}/invalid`, f).text);
 		for (const d of diagnostics.filter((x) => x.severity === 'error')) expect(d.fix, d.code).toBeTruthy();
+	});
+});
+
+describe('warning fixtures', () => {
+	it.each(md(`${DIR}/warn`))('%s fires its warning and no error', (f) => {
+		const code = f.slice(0, 4);
+		const { diagnostics } = checkRecipe(read(`${DIR}/warn`, f).text);
+		expect(errorCodes(diagnostics)).toEqual([]);
+		expect(diagnostics.map((d) => d.code)).toContain(code);
 	});
 });
 

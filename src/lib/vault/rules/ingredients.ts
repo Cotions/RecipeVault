@@ -5,7 +5,7 @@ import { stripMarkers } from '../markers';
 import { fold } from '../normalize';
 import { fmt, parseQuantity } from '../quantity';
 import type { Lang } from '../types';
-import { ALLOWED_KEYS, COUNT_UNITS, UNITS, findAllQtyUnits, findQtyUnit, isUnit, unitForAlias } from '../vocab';
+import { ALLOWED_KEYS, COUNT_UNITS, UNITS, findAllQtyUnits, findQtyUnit, isUnit, unitForAlias, type QtyUnitMatch } from '../vocab';
 import { checkKeys, isBlank, isMap, join, show, type RuleContext } from './context';
 
 const UNIT_LIST = `Allowed units: ${UNITS.join(', ')}.`;
@@ -225,8 +225,10 @@ function checkNote(ctx: RuleContext, item: Record<string, unknown>, path: string
 	if (!amounts.length) return;
 	const alternative = amounts.some((m) => /(?:^|[\s,;(])(?:ou|or)\s/i.test(note.slice(0, m.start)));
 	// One size on a counted or contained item is what `note` is for:
-	// `{ qty: 1, unit: can, note: "796 ml" }`.
-	if (!alternative && amounts.length === 1 && (COUNT_UNITS as readonly unknown[]).includes(item.unit)) return;
+	// `{ qty: 1, unit: can, note: "796 ml" }` — also when written in both unit
+	// systems, `10 oz / 284 ml`, `environ 1 lb (450 g)`.
+	const oneSize = amounts.length === 1 || oneSizeTwoSystems(note, amounts, ctx.lang);
+	if (!alternative && oneSize && (COUNT_UNITS as readonly unknown[]).includes(item.unit)) return;
 	const m = amounts[0];
 	const unit = unitForAlias(m.unitText, ctx.lang) ?? '<unit>';
 	const name = typeof item.name === 'string' ? item.name : '…';
@@ -237,6 +239,27 @@ function checkNote(ctx: RuleContext, item: Record<string, unknown>, path: string
 			? '`note` may hold one size only; move the other amounts to `qty`/`unit` or `alt`, or into `or` if they are a replacement.'
 			: `Move it: \`{ ${amount}, name: ${name} }\`; a second measure of the same amount goes in \`alt: { ${amount} }\`.`;
 	ctx.report('E216', path, `\`note: ${show(note)}\` contains a quantity and unit.`, fix);
+}
+
+// Package sizes are printed in these; a spoon or cup measure is an amount, not a size.
+const METRIC: readonly string[] = ['g', 'kg', 'ml', 'cl', 'l'];
+const IMPERIAL: readonly string[] = ['lb', 'oz'];
+
+/**
+ * Two amounts that are one size in two unit systems: `10 oz / 284 ml`,
+ * `1 lb (450 g)`. The imperial side must be `lb` or `oz`: `4 ml (3/4 c. à thé)`
+ * is an amount written twice, which belongs in qty/unit and `alt`.
+ */
+function oneSizeTwoSystems(note: string, amounts: QtyUnitMatch[], lang: Lang): boolean {
+	if (amounts.length !== 2) return false;
+	const [a, b] = amounts;
+	const between = note.slice(a.end, b.start);
+	const paren = /^\s*\(\s*$/.test(between);
+	if (!paren && !/^\s*\/\s*$/.test(between)) return false;
+	if (paren && !/^\s*\)/.test(note.slice(b.end))) return false;
+	const [ua, ub] = [unitForAlias(a.unitText, lang), unitForAlias(b.unitText, lang)];
+	if (!ua || !ub) return false;
+	return (METRIC.includes(ua) && IMPERIAL.includes(ub)) || (IMPERIAL.includes(ua) && METRIC.includes(ub));
 }
 
 function checkAlt(ctx: RuleContext, alt: unknown, path: string): void {
