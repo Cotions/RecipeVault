@@ -36,6 +36,6 @@ exports[`prompt stress outputs: sonnet > codes per file 1`] = `
   "12-roti-de-palette-oignon.md": "E108 W605",
   "13-sucre-a-la-creme.md": "W605 W605 W605",
   "14-web-ketchup-aux-fruits.md": "-",
-  "15-pate-au-saumon-sauce-aux-oeufs.md": "W605 W610 W601",
+  "15-pate-au-saumon-sauce-aux-oeufs.md": "E219 W605 W601",
 }
 `;

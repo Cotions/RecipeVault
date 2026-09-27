@@ -90,7 +90,8 @@ function checkItem(ctx: RuleContext, item: unknown, path: string): void {
 		ctx.report('E207', path, 'this ingredient entry is not a `{ … }` entry with a `name`.', 'Write it as `{ qty: …, unit: …, name: … }`.');
 		return;
 	}
-	checkKeys(ctx, item, path, ALLOWED_KEYS.item);
+	const stray = checkStrayWords(ctx, item, path);
+	checkKeys(ctx, stray.length ? omit(item, stray) : item, path, ALLOWED_KEYS.item);
 
 	const name = item.name;
 	if (!isBlank(name) && typeof name !== 'string') {
@@ -260,6 +261,38 @@ function oneSizeTwoSystems(note: string, amounts: QtyUnitMatch[], lang: Lang): b
 	const [ua, ub] = [unitForAlias(a.unitText, lang), unitForAlias(b.unitText, lang)];
 	if (!ua || !ub) return false;
 	return (METRIC.includes(ua) && IMPERIAL.includes(ub)) || (IMPERIAL.includes(ua) && METRIC.includes(ub));
+}
+
+/**
+ * E219: in a `{ … }` entry, a comma ends the value, so the word after it is read
+ * as a key with no value — `prep: cuits durs, hachés` loses `hachés`. An unknown
+ * key whose value is null is that word. Returns the stray keys (not W610).
+ */
+function checkStrayWords(ctx: RuleContext, item: Record<string, unknown>, path: string): string[] {
+	const keys = Object.keys(item);
+	const stray = keys.filter((k) => item[k] === null && !(ALLOWED_KEYS.item as readonly string[]).includes(k));
+	for (const k of stray) {
+		// The words belong to the last real key before them, with the other stray words after it.
+		let i = keys.indexOf(k);
+		while (i > 0 && stray.includes(keys[i])) i--;
+		const owner = stray.includes(keys[i]) ? undefined : keys[i];
+		const words: string[] = [];
+		for (let j = i + 1; j < keys.length && stray.includes(keys[j]); j++) words.push(keys[j]);
+		const value = owner && (typeof item[owner] === 'string' || typeof item[owner] === 'number') ? String(item[owner]) : undefined;
+		const joined = value !== undefined ? [value, ...words].join(', ') : undefined;
+		const fix =
+			owner === 'name' && joined
+				? `If these are separate ingredients, give each its own entry (${[value, ...words].map((w) => `\`{ name: ${w} }\``).join(', ')}); if it is one name, quote it: \`name: "${joined}"\`.`
+				: owner && joined
+					? `Put the word back in the value and quote it: \`${owner}: "${joined}"\`.`
+					: `Put the word back in the value it belongs to, and quote that value: \`prep: "…, ${k}"\`.`;
+		ctx.report('E219', join(path, k), `the word \`${k}\` was read as a key with no value — a comma inside \`{ … }\` ends the value, so the word is lost.`, fix);
+	}
+	return stray;
+}
+
+function omit(obj: Record<string, unknown>, keys: string[]): Record<string, unknown> {
+	return Object.fromEntries(Object.entries(obj).filter(([k]) => !keys.includes(k)));
 }
 
 function checkAlt(ctx: RuleContext, alt: unknown, path: string): void {

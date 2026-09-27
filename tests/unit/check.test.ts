@@ -224,6 +224,30 @@ describe('lenient durations', () => {
 	});
 });
 
+describe('E219 a word lost after a comma', () => {
+	it('names the word and quotes the value back together, instead of W610', () => {
+		const ds = checkRecipe(edit('{ qty: 1, unit: cup, name: farine }', '{ qty: 1, unit: cup, name: farine, prep: tamisée, pesée }')).diagnostics;
+		expect(ds.map((d) => d.code)).toEqual(['E219']);
+		expect(ds[0].path).toBe('ingredients[0].items[0].pesée');
+		expect(ds[0].message).toContain('`pesée`');
+		expect(ds[0].fix).toBe('Put the word back in the value and quote it: `prep: "tamisée, pesée"`.');
+	});
+
+	it('several words after one comma each', () => {
+		const ds = find(edit('{ qty: 1, unit: cup, name: farine }', '{ qty: 1, unit: cup, name: farine, note: a, b, c }'), 'E219');
+		expect(ds.map((d) => d.fix)).toEqual(['Put the word back in the value and quote it: `note: "a, b, c"`.', 'Put the word back in the value and quote it: `note: "a, b, c"`.']);
+	});
+
+	it('after a name, suggests separate entries', () => {
+		const [d] = find(edit('{ qty: 1, unit: cup, name: farine }', '{ name: sel, poivre }'), 'E219');
+		expect(d.fix).toContain('`{ name: sel }`, `{ name: poivre }`');
+	});
+
+	it('an unknown key with a value stays W610', () => {
+		expect(codes(edit('{ qty: 1, unit: cup, name: farine }', '{ qty: 1, unit: cup, name: farine, grosseur: gros }'))).toEqual(['W610']);
+	});
+});
+
 describe('body rules', () => {
 	it('W401 when there is no method and no other heading', () => {
 		expect(codes(BASE.slice(0, BASE.indexOf('## Préparation')))).toEqual(['W401']);

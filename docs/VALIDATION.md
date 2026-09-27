@@ -129,6 +129,7 @@ same: wrap the value in double quotes (`name: "[illisible]"`).
 | E216 | ai | a quantity and unit found inside `note` (`note: 2 lbs`) — should be `qty`/`unit`. Not fired when `unit` is a count or container unit (`piece`, `clove`, `leaf`, `sprig`, `stalk`, `bunch`, `slice`, `can`, `packet`, `bottle`, `jar`, `bag`) and the note holds a single size (`796 ml`, `environ 450 g`) — also when that one size is written in two unit systems, `lb`/`oz` and metric, joined by `/` or in parentheses (`10 oz / 284 ml`, `environ 1 lb (450 g)`). Always fired when `unit` is absent or a measure, when the note holds more than one amount, or when it gives an alternative (`ou`/`or` + a quantity — that belongs in `or`) |
 | E217 | ai | an unknown bracket marker — only `[?]`, `[?: …]`, `[illisible]`, `[+]` are allowed. Also catches prose uncertainty (`lecture incertaine`, `incertain`) and asks for `[?]` |
 | E218 | ai | a text field (`note`, `prep`, `brand`, `recipe`, `group`, `source.author`, a tag, …) holds a list, a mapping or `true`/`false` — usually a value starting with an unquoted marker (`note: [illisible]`); fixed by quoting it. Fields with their own code (`title` E101, `name` E207, `qty` E204) keep it |
+| E219 | ai | an ingredient entry has an unknown key with no value — a word after a comma in a `{ … }` entry, which YAML reads as a key (`prep: cuits durs, hachés` loses `hachés`). The message names the word; the fix puts it back and quotes the value: `prep: "cuits durs, hachés"`. Replaces `W610` for that key |
 | E213 | ai | sub-recipe cycle — `A` uses `B` uses `A` |
 | E301 | ai | a body heading is unrecognized *and* no recognized method heading exists |
 
@@ -155,7 +156,7 @@ Warnings. Save, mark `needs-review`.
 | W607 | ai | `name` contains a word from the known-brands list — suggest `brand:` |
 | W608 | app | same title as an existing recipe — offer to make both members of a family |
 | W609 | ai | step text mentions an oven temperature but `oven` is absent: a 3-digit number with `°`, `F`/`C` or `degrés` (`350 °F`, `à 350 °`, `350 F`), or right after the oven (`Four à 425`, `au four 350`, `four chaud (400)`, `bake at 350`). Not fired for sugar work (`thermomètre`, `boule molle`, `soft ball`) unless the oven is named |
-| W610 | ai | unknown frontmatter key (`serving:`, `temps:`), in the frontmatter or inside `source`, `times`, `oven`, `yield`, `media`, a group or an ingredient entry — its value is ignored; the closest allowed key is suggested |
+| W610 | ai | unknown frontmatter key (`serving:`, `temps:`), in the frontmatter or inside `source`, `times`, `oven`, `yield`, `media`, a group or an ingredient entry — its value is ignored; the closest allowed key is suggested. A key with no value inside an ingredient entry is `E219` instead |
 
 `E210` and `E211` are heuristics, deliberately hard errors rather than warnings.
 They catch the two AI mistakes that quietly corrupt the ingredient index, and a
