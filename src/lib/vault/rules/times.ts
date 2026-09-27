@@ -1,11 +1,14 @@
 // Timing and quantity: E108, E109, E111, W601, W602, plus `yield`.
 
 import { parseDuration, suggestDuration } from '../duration';
+import { markedNumber } from '../markers';
 import { ALLOWED_KEYS } from '../vocab';
+import { stripAccents } from '../normalize';
 import { checkKeys, isBlank, isMap, join, show, type RuleContext } from './context';
 import { checkAmount } from './ingredients';
 
 const DURATION_FORMAT = 'Durations are written `30m`, `1h`, `1h15m`; ranges `45m-50m`.';
+const PLAIN = 'numbers stay plain, markers never go in';
 
 export function checkTimes(ctx: RuleContext): void {
 	const times = ctx.fm.times;
@@ -22,18 +25,23 @@ export function checkTimes(ctx: RuleContext): void {
 		const v = times[key];
 		if (v === undefined || v === null) continue;
 		if (parseDuration(v)) continue;
-		const guess = suggestDuration(v);
-		const context =
-			typeof v === 'string' && /\s(de|d'|pour|au|dans|of|for|in)\b/i.test(v)
-				? ' What the time is for goes in the steps.'
-				: '';
-		ctx.report(
-			'E109',
-			join('times', key),
-			`\`${key}: ${show(v)}\` is not in the duration format.`,
-			(guess ? `Write \`${key}: ${guess}\`.` : DURATION_FORMAT) + context
-		);
+		ctx.report('E109', join('times', key), `\`${key}: ${show(v)}\` is not in the duration format.`, durationFix(key, v));
 	}
+}
+
+function durationFix(key: string, v: unknown): string {
+	const guess = suggestDuration(v);
+	const marked = markedNumber(v);
+	if (marked && !marked.plain)
+		return marked.markers === '[+]'
+			? `Remove \`${key}\`: ${PLAIN} \`times\`, and a time the source does not state is left out.`
+			: `Remove \`${key}\`: ${PLAIN} \`times\`; the step text keeps the time with its marker.`;
+	if (marked && guess) return `Write \`${key}: ${guess}\` — ${PLAIN} \`times\`; the doubt (\`${marked.markers}\`) stays in the step text.`;
+	if (typeof v === 'string' && /\b(?:nuit|night|overnight)\b/i.test(stripAccents(v)))
+		return `An overnight soak or rest is not a duration: remove \`${key}\` and keep it in the step text.`;
+	const context =
+		typeof v === 'string' && /\s(de|d'|pour|au|dans|of|for|in)\b/i.test(v) ? ' What the time is for goes in the steps.' : '';
+	return (guess ? `Write \`${key}: ${guess}\`.` : DURATION_FORMAT) + context;
 }
 
 export function checkServings(ctx: RuleContext): void {
@@ -48,16 +56,28 @@ export function checkServings(ctx: RuleContext): void {
 	} else if (!posInt(s)) {
 		const range = typeof s === 'string' ? s.match(/^\s*(\d+)\s*(?:-|–|à|to|ou|or)\s*(\d+)\s*$/) : null;
 		const one = typeof s === 'string' ? s.match(/^\s*(\d+)\b/) : null;
-		const fix = range
-			? `Write \`servings: ${range[1]}\` and \`servings_max: ${range[2]}\`.`
-			: one
-				? `Write \`servings: ${one[1]}\`; any remark goes in \`servings_note\`.`
-				: 'Write a whole number; a range is `servings` plus `servings_max`; things not counted in portions go in `yield`.';
+		const marked = markedNumber(s);
+		const fix = marked
+			? `${/^\d+$/.test(marked.plain) ? `Write \`servings: ${marked.plain}\`` : 'Write the number the source gives'} — ${PLAIN} \`servings\`; the doubt goes in \`servings_note: "${marked.markers}"\`.`
+			: range
+				? `Write \`servings: ${range[1]}\` and \`servings_max: ${range[2]}\`.`
+				: one
+					? `Write \`servings: ${one[1]}\`; any remark goes in \`servings_note\`.`
+					: 'Write a whole number; a range is `servings` plus `servings_max`; things not counted in portions go in `yield`.';
 		ctx.report('E108', 'servings', `\`servings: ${show(s)}\` is not a positive whole number.`, fix);
 	}
 	if (!isBlank(s) && !isBlank(max)) {
-		if (!posInt(max)) ctx.report('E108', 'servings_max', `\`servings_max: ${show(max)}\` is not a positive whole number.`, 'Write a whole number greater than `servings`.');
-		else if (posInt(s) && max <= s)
+		if (!posInt(max)) {
+			const marked = markedNumber(max);
+			ctx.report(
+				'E108',
+				'servings_max',
+				`\`servings_max: ${show(max)}\` is not a positive whole number.`,
+				marked
+					? `Write a plain whole number — ${PLAIN} \`servings_max\`; the doubt goes in \`servings_note: "${marked.markers}"\`.`
+					: 'Write a whole number greater than `servings`.'
+			);
+		} else if (posInt(s) && max <= s)
 			ctx.report('E108', 'servings_max', `\`servings_max: ${max}\` is not greater than \`servings: ${s}\`.`, 'Write the high end of the range in `servings_max`, or remove it.');
 	}
 
@@ -84,12 +104,17 @@ export function checkOven(ctx: RuleContext): void {
 	}
 	checkKeys(ctx, oven, 'oven', ALLOWED_KEYS.oven);
 	if (typeof oven.temp !== 'number' || !Number.isFinite(oven.temp)) {
-		const digits = String(oven.temp ?? '').match(/\d{2,3}/);
+		const marked = markedNumber(oven.temp);
+		const digits = (marked ? marked.plain : String(oven.temp ?? '')).match(/\d{2,3}/);
 		ctx.report(
 			'E111',
 			'oven.temp',
 			isBlank(oven.temp) ? '`oven.temp` is missing.' : `\`oven.temp: ${show(oven.temp)}\` is not a number.`,
-			digits ? `Write \`temp: ${digits[0]}\`, with the unit in \`unit\`.` : fix
+			marked
+				? `${digits ? `Write \`temp: ${digits[0]}\`` : 'Write the temperature as a number'} — ${PLAIN} \`oven\`; the doubt (\`${marked.markers}\`) stays in the step text.`
+				: digits
+					? `Write \`temp: ${digits[0]}\`, with the unit in \`unit\`.`
+					: fix
 		);
 	}
 	if (oven.unit !== 'F' && oven.unit !== 'C') {
@@ -105,6 +130,6 @@ export function checkOven(ctx: RuleContext): void {
 		if (typeof oven.temp_max !== 'number' || !Number.isFinite(oven.temp_max))
 			ctx.report('E111', 'oven.temp_max', `\`oven.temp_max: ${show(oven.temp_max)}\` is not a number.`, 'Write the high end of the range as a number.');
 		else if (typeof oven.temp === 'number' && oven.temp_max <= oven.temp)
-			ctx.report('E111', 'oven.temp_max', `\`oven.temp_max: ${oven.temp_max}\` is not greater than \`temp: ${oven.temp}\`.`, 'Write the high end of the range in `temp_max`, or remove it.');
+			ctx.report('E111', 'oven.temp_max', `\`oven.temp_max: ${oven.temp_max}\` is not greater than \`temp: ${oven.temp}\`.`, '`temp_max` is only the high end of a range ("350 à 375"). Two temperatures in turn ("425 puis 350") are not a range: remove `temp_max`, keep the first temperature in `temp`, and the change in the step text.');
 	}
 }

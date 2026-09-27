@@ -224,6 +224,40 @@ describe('lenient durations', () => {
 	});
 });
 
+describe('numbers stay plain: markers in number fields', () => {
+	it.each([
+		['servings: 8\n', 'servings: "8 [?: 6]"\n', 'E108', 'Write `servings: 8` — numbers stay plain, markers never go in `servings`; the doubt goes in `servings_note: "[?: 6]"`.'],
+		['oven: { temp: 350, unit: F }', 'oven: { temp: "325 [?: 375]", unit: F }', 'E111', 'Write `temp: 325` — numbers stay plain, markers never go in `oven`; the doubt (`[?: 375]`) stays in the step text.'],
+		['  cook: 40m\n', '  cook: "[+]"\n', 'E109', 'Remove `cook`: numbers stay plain, markers never go in `times`, and a time the source does not state is left out.'],
+		['  cook: 40m\n', '  cook: "35 à 40 min [?: 45]"\n', 'E109', 'Write `cook: 35m-40m` — numbers stay plain, markers never go in `times`; the doubt (`[?: 45]`) stays in the step text.'],
+		['{ qty: 1, unit: cup, name: farine }', '{ qty: "2-3 [?]", unit: cup, name: farine }', 'E204', 'Write `qty: 2, qty_max: 3` — numbers stay plain, markers never go in `qty`; the doubt goes in `note: "[?]"`.']
+	])('%s → %s', (from, to, code, fix) => {
+		const [d] = find(edit(from, to), code);
+		expect(d.fix).toBe(fix);
+	});
+
+	it('[+] in qty and unit: the entry is just its name', () => {
+		const ds = checkRecipe(edit('{ qty: 1, unit: cup, name: farine }', '{ qty: "[+]", unit: "[+]", name: farine }')).diagnostics;
+		expect(ds.find((d) => d.code === 'E204')?.fix).toContain('the entry is just its `name`');
+		expect(ds.find((d) => d.code === 'E201')?.fix).toContain('markers never go in `unit`');
+	});
+
+	it('a range in one string becomes qty plus qty_max', () => {
+		const [d] = find(edit('{ qty: 1, unit: cup, name: farine }', '{ qty: "2-3", unit: cup, name: farine }'), 'E204');
+		expect(d.fix).toBe('Write `qty: 2, qty_max: 3` — a range is `qty` plus `qty_max`, never one string.');
+	});
+
+	it('two oven temperatures in turn are not a range', () => {
+		const [d] = find(edit('oven: { temp: 350, unit: F }', 'oven: { temp: 425, temp_max: 350, unit: F }'), 'E111');
+		expect(d.fix).toContain('keep the first temperature in `temp`');
+	});
+
+	it('an overnight soak is not a duration', () => {
+		const [d] = find(edit('  cook: 40m\n', '  cook: 40m\n  rest: 1 nuit\n'), 'E109');
+		expect(d.fix).toBe('An overnight soak or rest is not a duration: remove `rest` and keep it in the step text.');
+	});
+});
+
 describe('E219 a word lost after a comma', () => {
 	it('names the word and quotes the value back together, instead of W610', () => {
 		const ds = checkRecipe(edit('{ qty: 1, unit: cup, name: farine }', '{ qty: 1, unit: cup, name: farine, prep: tamisée, pesée }')).diagnostics;

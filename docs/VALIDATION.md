@@ -106,16 +106,16 @@ same: wrap the value in double quotes (`name: "[illisible]"`).
 | E105 | ai | `family` set without `variant`, or `variant` without `family` |
 | E106 | ai | `source.type` not in the allowed list |
 | E107 | ai | `difficulty` or `rating` outside 1–5 |
-| E108 | ai | `servings` not a positive integer, or `servings_max` ≤ `servings` |
-| E109 | ai | `times.*` not in the duration format: `30m`, `1h`, `1h15m`, range `45m-50m`. Also accepted, as unambiguous: `1h30` (= `1h30m`) and a range with the unit on the last side only — `30-40m`, `6-8h`, `3-3h30`, `1h-1h30`, `2h30-3h`; the canonical form is the one to write. |
-| E111 | ai | `oven.unit` not `F` or `C`, or `oven.temp` not a number |
+| E108 | ai | `servings` not a positive integer, or `servings_max` ≤ `servings`. A marker in the value (`"8 [?: 6]"`) gets the fix "numbers stay plain; the doubt goes in `servings_note`" |
+| E109 | ai | `times.*` not in the duration format: `30m`, `1h`, `1h15m`, range `45m-50m`. Also accepted, as unambiguous: `1h30` (= `1h30m`) and a range with the unit on the last side only — `30-40m`, `6-8h`, `3-3h30`, `1h-1h30`, `2h30-3h`; the canonical form is the one to write. A time that is only a marker (`"[+]"`) or an overnight soak (`1 nuit`) is not a duration: the fix says to remove it and keep it in the step |
+| E111 | ai | `oven.unit` not `F` or `C`, `oven.temp` not a number (a marker in it gets the fix "numbers stay plain; the doubt stays in the step text"), or `temp_max` ≤ `temp` — usually two temperatures in turn ("425 puis 350"), which are not a range: `temp` holds the first, the change stays in the step |
 | E112 | app | `status` or `added` written in a pasted file — the app sets these (auto-fixed on the paste path: stripped with a note, not rejected) |
 | E110 | ai | `schema` missing, or a version this app does not know |
 | E200 | ai | `ingredients` missing or empty |
 | E201 | ai | `unit` not in the canonical unit list — the message lists the Quebec abbreviation mapping (`tasse` → `cup`, `livre` → `lb`, `c. à thé` → `tsp`) |
 | E202 | ai | `unit` present without `qty` |
 | E203 | ai | `qty` present without `unit` |
-| E204 | ai | `qty` neither a number nor a fraction string (`"1 1/2"`, `"2/3"`) |
+| E204 | ai | `qty` neither a number nor a fraction string (`"1 1/2"`, `"2/3"`). A range in one string (`"2-3"`) gets the fix `qty: 2, qty_max: 3`; a marker in the value (`"[+]"`, `"2-3 [?]"`) the fix "numbers stay plain; the doubt goes in `note`" (for `[+]`: remove `qty` and `unit`, the entry is just its `name`) |
 | E205 | ai | `qty_max` present without `qty`, or `qty_max` ≤ `qty` |
 | E206 | ai | `to_taste: true` together with `qty` or `unit` |
 | E207 | ai | ingredient entry has no `name`, or `name` is not text |

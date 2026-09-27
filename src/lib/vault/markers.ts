@@ -73,3 +73,16 @@ export function misreadMarker(v: unknown): string | undefined {
 	}
 	return undefined;
 }
+
+/**
+ * A number field written with a marker in it (`servings: "8 [?: 6]"`,
+ * `qty: "[+]"`): the value without the markers, and the markers themselves.
+ * Undefined when the value holds no marker. Numbers stay plain; the fix texts
+ * say where the doubt goes instead.
+ */
+export function markedNumber(v: unknown): { plain: string; markers: string } | undefined {
+	if (typeof v !== 'string') return undefined;
+	const found = findMarkers(v, '');
+	if (!found.length) return undefined;
+	return { plain: stripMarkers(v), markers: found.map((m) => m.text).join(' ') };
+}

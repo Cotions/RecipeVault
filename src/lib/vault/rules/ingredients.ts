@@ -1,7 +1,7 @@
 // E200–E216: the ingredient list. Rules from docs/RECIPE-SCHEMA.md, codes from
 // docs/VALIDATION.md.
 
-import { stripMarkers } from '../markers';
+import { markedNumber, stripMarkers } from '../markers';
 import { fold } from '../normalize';
 import { fmt, parseQuantity } from '../quantity';
 import type { Lang } from '../types';
@@ -150,9 +150,10 @@ export function checkAmount(ctx: RuleContext, obj: Record<string, unknown>, path
 				'E204',
 				join(path, 'qty'),
 				`\`qty: ${show(obj.qty)}\` is not a number or a fraction string${detail(q.reason)}.`,
-				q.suggestion
-					? `Write \`qty: ${q.suggestion}\`.`
-					: 'Use a number (`2`, `0.5`) or a fraction in quotes as written (`"1 1/2"`, `"2/3"`); a range is `qty` plus `qty_max`.'
+				markerFix('qty', obj.qty, q.suggestion) ??
+					(q.suggestion
+						? `Write \`qty: ${q.suggestion}\`${q.suggestion.includes('qty_max') ? ' — a range is `qty` plus `qty_max`, never one string' : ''}.`
+						: 'Use a number (`2`, `0.5`) or a fraction in quotes as written (`"1 1/2"`, `"2/3"`); a range is `qty` plus `qty_max`.')
 			);
 	}
 	if (hasUnit) checkUnit(ctx, obj.unit, join(path, 'unit'));
@@ -179,7 +180,8 @@ export function checkAmount(ctx: RuleContext, obj: Record<string, unknown>, path
 				'E204',
 				join(path, 'qty_max'),
 				`\`qty_max: ${show(obj.qty_max)}\` is not a number or a fraction string${detail(m.reason)}.`,
-				m.suggestion ? `Write \`qty_max: ${m.suggestion}\`.` : 'Use a number or a fraction in quotes, like `qty`.'
+				markerFix('qty_max', obj.qty_max, m.suggestion) ??
+					(m.suggestion ? `Write \`qty_max: ${m.suggestion}\`.` : 'Use a number or a fraction in quotes, like `qty`.')
 			);
 		else if (qtyValue !== undefined && m.value <= qtyValue)
 			ctx.report(
@@ -191,8 +193,36 @@ export function checkAmount(ctx: RuleContext, obj: Record<string, unknown>, path
 	}
 }
 
+/**
+ * The fix for a number field holding a marker (`qty: "[+]"`, `qty: "2-3 [?]"`):
+ * numbers stay plain, the doubt goes in `note`. Undefined when there is no marker.
+ */
+function markerFix(key: string, v: unknown, suggestion?: string): string | undefined {
+	const marked = markedNumber(v);
+	if (!marked) return undefined;
+	const rule = `numbers stay plain, markers never go in \`${key}\``;
+	if (marked.plain === '')
+		return marked.markers === '[+]'
+			? `Remove \`qty\` and \`unit\`: ${rule}. With no amount on the source the entry is just its \`name\` (plus \`to_taste: true\` for a seasoning).`
+			: `Remove \`qty\` and \`unit\`: ${rule}; the doubt goes in \`note: "${marked.markers}"\`.`;
+	return `${suggestion ? `Write \`${key}: ${suggestion}\`` : 'Write the number alone'} — ${rule}; the doubt goes in \`note: "${marked.markers}"\`.`;
+}
+
 function checkUnit(ctx: RuleContext, unit: unknown, path: string): void {
 	if (isUnit(unit)) return;
+	const marked = markedNumber(unit);
+	if (marked) {
+		const plain = isUnit(marked.plain) ? marked.plain : unitForAlias(marked.plain, ctx.lang);
+		ctx.report(
+			'E201',
+			path,
+			`\`unit: ${show(unit)}\` is not allowed.`,
+			marked.plain === ''
+				? `Remove \`qty\` and \`unit\`: markers never go in \`unit\`. ${marked.markers === '[+]' ? 'With no amount on the source the entry is just its `name`.' : `The doubt goes in \`note: "${marked.markers}"\`.`}`
+				: `${plain ? `Write \`unit: ${plain}\`` : 'Write the unit alone'} — markers never go in \`unit\`; the doubt goes in \`note: "${marked.markers}"\`.`
+		);
+		return;
+	}
 	const alias = typeof unit === 'string' ? unitForAlias(unit, ctx.lang) : undefined;
 	if (alias) {
 		ctx.report('E201', path, `\`unit: ${show(unit)}\` is not allowed; \`${unit}\` is written \`${alias}\`.`, `Write \`unit: ${alias}\`.`);
