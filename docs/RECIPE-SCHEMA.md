@@ -64,6 +64,7 @@ times:
                                      # format: 30m, 1h, 1h15m; ranges 45m-50m
                                      # (also read: 1h30, 30-40m, 6-8h, 1h-1h30, 2h30-3h)
 oven: { temp: 350, unit: F }         # F | C; range with temp_max
+                                     # "425 puis 350": temp is 425, the change stays in the step
 
 # quantity
 servings: 6                          # integer; range with servings_max: 8
@@ -154,8 +155,7 @@ Rules:
 
 ### Markers
 
-Four inline markers, allowed in any string value — title, names, notes, steps, and
-fraction-string quantities (`qty: "250 [?]"`):
+Four inline markers, allowed in any text value — title, names, notes, steps:
 
 | Marker | Meaning | App behaviour |
 |---|---|---|
@@ -168,6 +168,16 @@ In the frontmatter, any value containing a marker must be double-quoted:
 `author: "Jeanne Tremblay [?: Tremblé]"`, `{ qty: 1, unit: cup, name: "farine [?]" }`.
 Unquoted, `[?: …]` reads as a nested `key: value` and any `[` inside `{ … }`
 opens a list — the file no longer parses (`E002`).
+
+**Numbers stay plain.** Markers never go in `qty`, `qty_max`, `unit`, `servings`,
+`servings_max`, `oven` or `times`; the doubt goes in text next to it — the
+ingredient's `note` (`{ qty: 3, unit: cup, name: farine, note: "[?: 2]" }`),
+`servings_note`, or the step that states the time or temperature, which keeps the
+marker. `[+]` never goes in a number field: an amount the source does not give is
+left out. The checker rejects a marker in `servings`, `oven` and in a `qty` or
+time that is only a marker (`"[+]"`); in a `qty` or time that still reads as a
+number (`qty: "250 [?]"`, `cook: "40m [?]"`) it is tolerated and ignored for the
+value, and flagged like any marker (`W605`).
 
 Markers are stripped before slugs, search, and resolution, so `boeuf [?]` still
 resolves to `boeuf`. Clearing a `[?]` in the app (confirming or correcting the
@@ -199,7 +209,9 @@ ingredient entry can point at another recipe:
   tarte — unless `buy_instead` is set (store-bought pastry is a legitimate answer).
 - Cycles (`A` uses `B` uses `A`) are a hard error (`E213`).
 - A reference to a slug that does not exist yet is a warning (`W306`), not an
-  error — the tarte can be pasted before the pastry.
+  error — the tarte can be pasted before the pastry. A sub-recipe on another
+  card ("sauce brune, voir l'autre carte") gets the slug its own file will have:
+  made from that recipe's name by the slug rule (`sauce-brune`).
 
 Sub-recipes usually need a `yield` rather than `servings`:
 `yield: { qty: 1, unit: piece, note: "pour un moule de 28 cm" }`.
@@ -209,7 +221,8 @@ Sub-recipes usually need a `yield` rather than `servings`:
 ```
 
 `buy_instead: true` means "a shop-bought one is fine", so pantry search treats a
-registry ingredient `pate-brisee` as an acceptable match too.
+registry ingredient `pate-brisee` as an acceptable match too. Set it when the
+source says so ("ou acheter une croûte du commerce") — not as an `or:` entry.
 
 ## Body
 

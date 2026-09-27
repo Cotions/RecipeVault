@@ -1,8 +1,9 @@
 # Master template — the prompt given to an AI to produce a recipe file
 
-Draft 3.1. Draft 2 was revised after P0 round 1 (ten real Quebec recipes, some 35+
+Draft 3.2. Draft 2 was revised after P0 round 1 (ten real Quebec recipes, some 35+
 years old, through a free chat AI); draft 3 after round 2, the same ten re-run with
-draft 2; draft 3.1 after the checker's first run. What changed and why is at the end.
+draft 2; draft 3.1 after the checker's first run; draft 3.2 after round 3, a stress
+test on invented sources. What changed and why is at the end.
 
 This file is the contract. The parser, the validator, cost, and pantry search all
 assume output matching it exactly.
@@ -49,9 +50,11 @@ some decades old. Read them with Quebec conventions:
 
 TRANSCRIBE, AND MARK EVERYTHING THAT IS NOT A PLAIN READING
 1. Copy the source faithfully: wording, quantities, order of steps. Do not
-   modernize, do not convert units, do not round.
-2. Use exactly these inline markers, nothing else, never prose like
-   "(lecture incertaine)":
+   modernize, do not convert units, do not round. Crossed out or written
+   over: copy the version in force, and mention the original in ## Notes
+   ("Rayé sur la carte : bière").
+2. Use exactly these inline markers, nothing else — never prose like
+   "(lecture incertaine)", never your own like [crossed out]:
      [?]           you are unsure of the word or number just before it
      [?: other]    same, and gives the other plausible reading
      [illisible]   you cannot read it at all
@@ -59,14 +62,19 @@ TRANSCRIBE, AND MARK EVERYTHING THAT IS NOT A PLAIN READING
    In the frontmatter, EVERY value that contains a marker goes in double
    quotes — unquoted, "[?: other]" and any marker inside { } break the file:
    Examples:  author: "Jeanne Tremblay [?: Tremblé]"
-              - { qty: "250 [?]", unit: ml, name: "lait [?]" }
+              - { qty: 3, unit: cup, name: "lait [?]", note: "[?: 2]" }
               1. Mélanger tous les ingrédients. [+]
+   Numbers stay plain: NO marker in qty, qty_max, unit, servings, oven or
+   times. The doubt goes in text: note: "[?: 2]" for an amount,
+   servings_note for servings; for a time or temperature, the step keeps it.
 3. You MAY add, marked [+], only what is obvious and harmless:
    - a missing "mix the ingredients" step when the card jumps straight to baking
    - a title for an untitled clipping, based on its ingredients
    Moving something that IS on the source to its proper place is not adding:
-   an ingredient named only in the steps goes in the ingredient list with no
-   [+], because it is written on the card.
+   EVERY ingredient named only in the steps ("badigeonner de lait") MUST be
+   in the ingredient list, with no [+], because it is written on the card.
+   With no amount it is just { name: lait } (to_taste only for seasoning).
+   [+] never goes in a number field.
 4. NEVER invent quantities, times, temperatures, ingredients, or names of
    people. Leave them absent and ask in QUESTIONS.
 
@@ -74,8 +82,11 @@ INGREDIENTS — in frontmatter, never as prose bullets
 5. One ingredient per entry. "sel, poivre" is two entries.
 6. Fields, all optional except name:
      qty, qty_max, unit, name, brand, note, prep, alt, or, optional, to_taste
+   Inside { }, a value with a comma goes in quotes: prep: "cuits durs, hachés".
 7. qty: a number, or a fraction in quotes exactly as written:
-     2 · 0.5 · "1 1/2" · "2/3" · "1/8".  Range: qty plus qty_max.
+     2 · 0.5 · "1 1/2" · "2/3" · "1/8".
+   A range is qty plus qty_max, NEVER qty: "2-3":
+     "2-3 patates" → { qty: 2, qty_max: 3, unit: piece, name: patates }
 8. unit must be exactly one of:
      g, kg, ml, cl, l, cup, tbsp, tsp, pinch, drop, lb, oz, piece, clove,
      leaf, sprig, stalk, bunch, slice, can, packet, bottle, jar, bag, qt, pint
@@ -118,11 +129,14 @@ INGREDIENTS — in frontmatter, never as prose bullets
     optional: true, and its steps go under a ### sub-heading with the same name
     at the end of the method — not as a "Suggestion:" step. A suggestion with
     no ingredients goes in ## Notes.
-15. If an ingredient is another recipe on the same source ("pâte, voir p. 12"),
-    add recipe: with that recipe's slug.
+15. If an ingredient is another recipe — on the same source ("pâte, voir
+    p. 12") or another card ("sauce brune, voir l'autre carte") — add recipe:
+    with the slug its title gives by rule 18 (recipe: sauce-brune). "Ou
+    acheter une croûte du commerce" → buy_instead: true, not an or:.
 
 FRONTMATTER
-16. First line is always schema: 3.
+16. First line is always schema: 3. lang: fr or en — the language of most of
+    the steps.
 17. title: as written on the source. If there is none, make one and mark it:
     title: "Bouchées au canard [+]"
 18. slug: lowercase, ASCII, hyphenated, no accents, from the title without markers.
@@ -130,7 +144,10 @@ FRONTMATTER
     a dish, or if the user says so. The app detects same-named recipes itself.
 20. times: only times the source states, as 30m, 1h, 1h15m; ranges as 45m-50m.
     Keys: prep, cook, rest. What the rest is for ("au frigo") goes in the steps.
-21. oven: { temp: 350, unit: F } when a temperature is given. Range: temp_max.
+    "Toute une nuit" is not a time: leave it in the step, not in times.
+21. oven: { temp: 350, unit: F } when a temperature is given. Range ("350 à
+    375"): temp_max. Two in turn ("425 puis baisser à 350"): temp is the
+    first; the change stays in the step.
 22. servings: an integer; range with servings_max. Things not counted in
     portions ("24 biscuits", "1 moule 9x13") go in yield: as text instead.
 23. source: everything the source says about where the recipe came from.
@@ -307,6 +324,29 @@ Draft 3.1 — found by the checker (`docs/plans/01-checker.md`), not by a new ro
 | Found | Fix |
 |---|---|
 | `[?: other]` in an unquoted value is invalid YAML (it reads as a nested `key: value`), and any marker inside a `{ … }` entry opens a list. The prompt's own example `author: Jeanne Tremblay [?: Tremblé]` did not parse | Every frontmatter value containing a marker is double-quoted; examples fixed. The checker's `E002` names the value to quote |
+
+Round 3 (stress test, invented sources) — fifteen invented sources built around
+the hard cases (`tests/fixtures/prompt/sources/`), transcribed by a weak and a
+strong model with draft 3.1; outputs kept in `tests/fixtures/prompt/outputs/` with
+a snapshot of their codes. Before the fixes below, 12 of 15 weak-model files and 5
+of 15 strong-model files had errors; with the checker changes alone, on the same
+outputs, 9 and 3 (the rest are prompt fixes, which need a re-run with draft 3.2).
+
+| Found | Fix |
+|---|---|
+| Doubt written into numbers: `servings: "8 [?: 6]"`, `temp: "325 [?: 375]"`, `cook: "35-40m [?: 45m]"`, and `qty: "[+]"` for an amount the card does not give | Rule 2: numbers stay plain; the doubt goes in `note`, `servings_note` or the step. The prompt's own example had `qty: "250 [?]"`; replaced. The checker's `E204`/`E108`/`E109`/`E111`/`E201` fixes say where the doubt goes |
+| Ingredient only in the steps given `qty: "[+]"`, `unit: "[+]"`; another dropped entirely (`lait` from "badigeonner de lait") | Rule 3: every such ingredient listed, just a `name` when there is no amount; `[+]` never in a number field |
+| `qty: "2-3"` (three times, weak model) | Rule 7 states the range with an example. `E204` proposes `qty: 2, qty_max: 3` |
+| "425 puis baisser à 350" written as `temp: 425, temp_max: 350` | Rule 21: `temp` is the first temperature, the change stays in the step; `temp_max` only for a range |
+| "Ou acheter une croûte du commerce" dropped or put in `or:` | Rule 15 names `buy_instead` |
+| Sub-recipe on another card without `recipe:` | Rule 15: slug from that recipe's title; the app reports it until it is pasted (`W306`) |
+| Crossed-out edits marked `[crossed out]`, `[added]` (`E217`) | Rule 1: transcribe the version in force, the original in Notes; rule 2: no markers of your own |
+| Mixed French/English card: `lang` unclear | Rule 16: the language of most of the steps |
+| `rest: "1 nuit"` for an overnight soak | Rule 20: not a time, stays in the step |
+| `1h30`, `30-40m`, `6-8h`, `1h-1h30`, `2h30-3h` rejected though unambiguous | The checker reads them like the canonical form; the prompt still asks for the canonical form |
+| `note: "10 oz / 284 ml"`, `"environ 1 lb / 450 g"` on a can or piece rejected as two amounts (`E216`) | One size in two systems (`lb`/`oz` and metric) counts as one size |
+| "Four à 425", "four chaud (400)" with no degree sign missed by `W609` | `W609` reads a 3-digit number right after the oven; never a candy-thermometer temperature |
+| `prep: cuits durs, hachés` — YAML read `hachés` as a key and the word was lost silently (`W610`) | New `E219`: names the word, fix quotes the value. Rule 6: a value with a comma is quoted |
 
 ## Failure modes to watch for
 
