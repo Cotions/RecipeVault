@@ -72,6 +72,18 @@ export function join(path: string, key: string | number): string {
 	return path ? `${path}.${key}` : key;
 }
 
+/** Fix text for unknown keys AIs are known to invent, where did-you-mean would mislead. */
+function keyHint(key: string, path: string, value: unknown): string | undefined {
+	if (path === 'times' && key.endsWith('_max')) {
+		const base = key.slice(0, -4);
+		return `A range is one value: \`${base}: 45m-50m\`. Merge \`${key}: ${String(value)}\` into \`${base}\`.`;
+	}
+	if (/^ingredients\[\d+\]$/.test(path) && key === 'recipe') {
+		return `\`recipe:\` goes on an ingredient entry, not on a group: \`- { name: pâte brisée, recipe: ${String(value)} }\`.`;
+	}
+	return undefined;
+}
+
 /** W610 for every key of `obj` not in `allowed`, with a did-you-mean. */
 export function checkKeys(
 	ctx: RuleContext,
@@ -90,7 +102,7 @@ export function checkKeys(
 			'W610',
 			where,
 			`unknown key \`${key}\`${path ? ` in \`${path}\`` : ''}; its value is ignored.`,
-			guess ? `Did you mean \`${guess}\`?` : known
+			keyHint(key, path, obj[key]) ?? (guess ? `Did you mean \`${guess}\`?` : known)
 		);
 	}
 }

@@ -151,6 +151,18 @@ describe('W610 unknown keys', () => {
 	it('points a misplaced author at source.author', () => {
 		expect(find(edit('servings: 8\n', 'servings: 8\nauteur: Lucienne\n'), 'W610')[0].fix).toBe('Did you mean `source.author`?');
 	});
+
+	it('turns an invented times.*_max into the range form', () => {
+		const [d] = find(edit('  cook: 40m\n', '  cook: 40m\n  cook_max: 50m\n'), 'W610');
+		expect(d.path).toBe('times.cook_max');
+		expect(d.fix).toBe('A range is one value: `cook: 45m-50m`. Merge `cook_max: 50m` into `cook`.');
+	});
+
+	it('moves recipe: from a group to an ingredient entry', () => {
+		const [d] = find(edit('  - group: Pâte\n', '  - group: Pâte\n    recipe: pate-a-gateau\n'), 'W610');
+		expect(d.path).toBe('ingredients[0].recipe');
+		expect(d.fix).toContain('`recipe:` goes on an ingredient entry, not on a group');
+	});
 });
 
 describe('markers', () => {

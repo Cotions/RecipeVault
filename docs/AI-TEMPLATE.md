@@ -332,6 +332,14 @@ a snapshot of their codes. Before the fixes below, 12 of 15 weak-model files and
 of 15 strong-model files had errors; with the checker changes alone, on the same
 outputs, 9 and 3 (the rest are prompt fixes, which need a re-run with draft 3.2).
 
+Re-run with draft 3.2, weak model only (`outputs/haiku-3.2/`): files with errors
+12 → 7 of 15, errors 50 → 7. What is left is each caught with a fix text:
+`qty_max` below `qty` used as a doubt, `buy_instead: true` inside `or:`, a note
+under `alt`, an entry with no `name`, `[torn]` and prose `illisible`. Two invented
+keys (`times.cook_max`, `recipe:` on a group) now get a fix text naming the right
+form instead of a did-you-mean. No further prompt change: the rest is what the
+fix-request round trip is for.
+
 | Found | Fix |
 |---|---|
 | Doubt written into numbers: `servings: "8 [?: 6]"`, `temp: "325 [?: 375]"`, `cook: "35-40m [?: 45m]"`, and `qty: "[+]"` for an amount the card does not give | Rule 2: numbers stay plain; the doubt goes in `note`, `servings_note` or the step. The prompt's own example had `qty: "250 [?]"`; replaced. The checker's `E204`/`E108`/`E109`/`E111`/`E201` fixes say where the doubt goes |

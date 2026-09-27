@@ -1,5 +1,6 @@
 // The prompt stress test: invented sources (tests/fixtures/prompt/sources/)
-// transcribed by a weak and a strong model with the prompt of docs/AI-TEMPLATE.md.
+// transcribed by a weak and a strong model with prompt draft 3.1, and by the weak
+// model again with draft 3.2 (haiku-3.2/).
 // The snapshot records the codes each output gets, so a change to the checker
 // shows its effect here. Codes only — messages change too often to snapshot.
 
@@ -10,7 +11,7 @@ import { checkPaste } from '../../src/lib/vault/check';
 
 const DIR = 'tests/fixtures/prompt/outputs';
 
-describe.each(['haiku', 'sonnet'])('prompt stress outputs: %s', (model) => {
+describe.each(['haiku', 'sonnet', 'haiku-3.2'])('prompt stress outputs: %s', (model) => {
 	const dir = join(DIR, model);
 	const files = readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
 
